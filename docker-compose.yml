@@ -1,0 +1,45 @@
+#version: "3.9"
+
+services:
+  gitea:
+    image: gitea/gitea:latest
+    container_name: gitea
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+    volumes:
+      - ./gitea/data:/data
+    ports:
+      - "3000:3000"
+      - "222:22"
+    restart: unless-stopped
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:latest
+    environment:
+      - WOODPECKER_OPEN=true
+      - WOODPECKER_GITEA=true
+      - WOODPECKER_GITEA_URL=http://gitea:3000
+      - WOODPECKER_ADMIN=devops
+      - WOODPECKER_AGENT_SECRET=mysecret
+      - WOODPECKER_SERVER_ADDR=:8000
+      - WOODPECKER_HOST=http://localhost:8000
+      - WOODPECKER_WEBHOOK_SKIP_VERIFY=true
+      - WOODPECKER_DATABASE_DRIVER=sqlite3
+      - WOODPECKER_DATABASE_DATASOURCE=/var/lib/woodpecker/woodpecker.sqlite
+    ports:
+      - "8000:8000"
+    depends_on:
+      - gitea
+    restart: unless-stopped
+
+  woodpecker-agent:
+    image: woodpeckerci/woodpecker-agent:latest
+    environment:
+      - WOODPECKER_SERVER=http://woodpecker-server:8000
+      - WOODPECKER_AGENT_SECRET=mysecret
+    volumes:
+      - //var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - woodpecker-server
+    restart: unless-stopped
+
